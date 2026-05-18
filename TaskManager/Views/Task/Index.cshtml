@@ -1,0 +1,164 @@
+@model IEnumerable<TaskManager.Models.TaskItem>
+@{
+    ViewData["Title"] = "Задачи";
+    var userRole = ViewBag.UserRole as string;
+    var totalPages = ViewBag.TotalPages as int? ?? 1;
+    var currentPage = ViewBag.CurrentPage as int? ?? 1;
+    var pageSize = ViewBag.PageSize as int? ?? 20;
+    var statusFilter = ViewBag.StatusFilter as string;
+    var projectFilter = ViewBag.ProjectFilter as int?;
+    var projects = ViewBag.Projects as IEnumerable<TaskManager.Models.Project> ?? Enumerable.Empty<TaskManager.Models.Project>();
+}
+
+<div class="container-fluid mt-4">
+    <div class="row mb-3">
+        <div class="col-12">
+            <h1 class="display-6">📋 Задачи</h1>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Фильтры -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" asp-action="Index" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Статус</label>
+                    <select name="statusFilter" class="form-select">
+                        <option value="">Все статусы</option>
+                        <option value="К выполнению" selected="@(statusFilter == "К выполнению")">К выполнению</option>
+                        <option value="В работе" selected="@(statusFilter == "В работе")">В работе</option>
+                        <option value="На проверке" selected="@(statusFilter == "На проверке")">На проверке</option>
+                        <option value="Завершено" selected="@(statusFilter == "Завершено")">Завершено</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Проект</label>
+                    <select name="projectFilter" class="form-select">
+                        <option value="">Все проекты</option>
+                        @foreach (var project in projects)
+                        {
+                            <option value="@project.Id" selected="@(projectFilter == project.Id)">@project.Title</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">На странице</label>
+                    <select name="pageSize" class="form-select" onchange="this.form.submit()">
+                        <option value="20" selected="@(pageSize == 20)">20</option>
+                        <option value="50" selected="@(pageSize == 50)">50</option>
+                        <option value="100" selected="@(pageSize == 100)">100</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">Фильтр</button>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    @if (userRole == "Администратор" || userRole == "Менеджер")
+                    {
+                        <a asp-action="Create" class="btn btn-success w-100">+ Создать</a>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Таблица задач -->
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Название</th>
+                    <th>Проект</th>
+                    <th>Статус</th>
+                    <th>Приоритет</th>
+                    <th>Исполнитель</th>
+                    <th>Срок</th>
+                    <th>Действия</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var task in Model)
+                {
+                    <tr>
+                        <td>@task.Id</td>
+                        <td><strong>@task.Title</strong></td>
+                        <td>@task.Project?.Title ?? "—"</td>
+                        <td>
+                            <span class="badge bg-@(task.StatusName switch {
+                                "К выполнению" => "secondary",
+                                "В работе" => "primary",
+                                "На проверке" => "warning",
+                                "Завершено" => "success",
+                                _ => "info"
+                            })">
+                                @task.StatusName
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge @task.GetPriorityClass()">
+                                @task.GetPriorityText()
+                            </span>
+                        </td>
+                        <td>@(task.Assignee?.Name ?? "Не назначен")</td>
+                        <td>@(task.DueDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@task.Id" class="btn btn-sm btn-info">👁️</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info text-center">
+            Задачи не найдены
+        </div>
+    }
+
+    <!-- Пагинация -->
+    @if (totalPages > 1)
+    {
+        <nav aria-label="Пагинация">
+            <ul class="pagination justify-content-center">
+                <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                    <a class="page-link" href="?page=@(currentPage - 1)&pageSize=@pageSize&statusFilter=@statusFilter&projectFilter=@projectFilter">← Назад</a>
+                </li>
+                @for (int i = 1; i <= totalPages; i++)
+                {
+                    <li class="page-item @(i == currentPage ? "active" : "")">
+                        <a class="page-link" href="?page=@i&pageSize=@pageSize&statusFilter=@statusFilter&projectFilter=@projectFilter">@i</a>
+                    </li>
+                }
+                <li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+                    <a class="page-link" href="?page=@(currentPage + 1)&pageSize=@pageSize&statusFilter=@statusFilter&projectFilter=@projectFilter">Вперед →</a>
+                </li>
+            </ul>
+        </nav>
+    }
+</div>
+
+<style>
+    .priority-low { background-color: #28a745; color: white; }
+    .priority-medium { background-color: #ffc107; color: black; }
+    .priority-high { background-color: #fd7e14; color: white; }
+    .priority-critical { background-color: #dc3545; color: white; }
+</style>

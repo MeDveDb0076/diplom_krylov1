@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>TaskManager</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Пакет для работы с SQL Server через ADO.NET -->
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.0" />
+    
+    <!-- BCrypt для хеширования паролей -->
+    <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+    
+    <!-- Serilog для логирования -->
+    <PackageReference Include="Serilog.AspNetCore" Version="8.0.1" />
+    <PackageReference Include="Serilog.Sinks.File" Version="5.0.0" />
+  </ItemGroup>
+
+</Project>
