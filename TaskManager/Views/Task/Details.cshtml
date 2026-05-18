@@ -1,0 +1,210 @@
+@model TaskManager.Models.TaskItem
+@{
+    ViewData["Title"] = "Задача #" + Model.Id;
+    var comments = ViewBag.Comments as IEnumerable<TaskManager.Models.Comment> ?? Enumerable.Empty<TaskManager.Models.Comment>();
+    var developers = ViewBag.Developers as IEnumerable<TaskManager.Models.User> ?? Enumerable.Empty<TaskManager.Models.User>();
+    var userRole = ViewBag.UserRole as string;
+    var currentUserId = ViewBag.CurrentUserId as int? ?? 0;
+}
+
+<div class="container-fluid mt-4">
+    <div class="row mb-3">
+        <div class="col-12">
+            <a asp-action="Index" class="btn btn-outline-secondary">← Назад к списку</a>
+            <h1 class="display-6 mt-3">📝 Задача #@Model.Id: @Model.Title</h1>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row">
+        <!-- Основная информация -->
+        <div class="col-lg-8">
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Информация о задаче</h5>
+                </div>
+                <div class="card-body">
+                    <dl class="row">
+                        <dt class="col-sm-3">Проект:</dt>
+                        <dd class="col-sm-9">@Model.Project?.Title ?? "Не указан"</dd>
+
+                        <dt class="col-sm-3">Статус:</dt>
+                        <dd class="col-sm-9">
+                            <span class="badge bg-@(Model.StatusName switch {
+                                "К выполнению" => "secondary",
+                                "В работе" => "primary",
+                                "На проверке" => "warning",
+                                "Завершено" => "success",
+                                _ => "info"
+                            }) fs-6">
+                                @Model.StatusName
+                            </span>
+                        </dd>
+
+                        <dt class="col-sm-3">Приоритет:</dt>
+                        <dd class="col-sm-9">
+                            <span class="badge @Model.GetPriorityClass() fs-6">
+                                @Model.GetPriorityText()
+                            </span>
+                        </dd>
+
+                        <dt class="col-sm-3">Исполнитель:</dt>
+                        <dd class="col-sm-9">@(Model.Assignee?.Name ?? "Не назначен")</dd>
+
+                        <dt class="col-sm-3">Срок выполнения:</dt>
+                        <dd class="col-sm-9">@(Model.DueDate?.ToString("dd.MM.yyyy") ?? "Не установлен")</dd>
+
+                        <dt class="col-sm-3">Создана:</dt>
+                        <dd class="col-sm-9">@Model.CreatedAt.ToString("dd.MM.yyyy HH:mm")</dd>
+
+                        <dt class="col-sm-3">Обновлена:</dt>
+                        <dd class="col-sm-9">@(Model.UpdatedAt?.ToString("dd.MM.yyyy HH:mm") ?? "—")</dd>
+                    </dl>
+
+                    <hr />
+                    <h6>Описание:</h6>
+                    <p>@(Model.Description ?? "Описание отсутствует")</p>
+                </div>
+            </div>
+
+            <!-- Комментарии -->
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">💬 Комментарии (@comments.Count())</h5>
+                </div>
+                <div class="card-body">
+                    @if (comments.Any())
+                    {
+                        foreach (var comment in comments)
+                        {
+                            <div class="comment-item border-bottom pb-3 mb-3">
+                                <div class="d-flex justify-content-between">
+                                    <strong>@comment.User?.Name</strong>
+                                    <small class="text-muted">@comment.CreatedAt.ToString("dd.MM.yyyy HH:mm")</small>
+                                </div>
+                                <p class="mt-2 mb-1">@comment.Text</p>
+                                @if (comment.UserId == currentUserId || userRole == "Администратор")
+                                {
+                                    <form method="post" asp-controller="Comment" asp-action="Delete" class="d-inline" onsubmit="return confirm('Удалить комментарий?');">
+                                        <input type="hidden" name="id" value="@comment.Id" />
+                                        <input type="hidden" name="taskId" value="@Model.Id" />
+                                        <button type="submit" class="btn btn-sm btn-danger">🗑️ Удалить</button>
+                                    </form>
+                                }
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <p class="text-muted text-center">Комментариев пока нет</p>
+                    }
+
+                    <!-- Форма добавления комментария -->
+                    <form method="post" asp-action="AddComment" asp-route-id="@Model.Id" class="mt-4">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-3">
+                            <label for="commentText" class="form-label">Добавить комментарий</label>
+                            <textarea name="commentText" id="commentText" class="form-control" rows="3" required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Отправить</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Боковая панель -->
+        <div class="col-lg-4">
+            <!-- Смена статуса -->
+            <div class="card mb-4">
+                <div class="card-header bg-warning">
+                    <h5 class="mb-0">⚡ Быстрая смена статуса</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" asp-action="UpdateStatus" asp-route-id="@Model.Id">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-3">
+                            <select name="newStatus" class="form-select" required>
+                                <option value="К выполнению" selected="@(Model.StatusName == "К выполнению")">К выполнению</option>
+                                <option value="В работе" selected="@(Model.StatusName == "В работе")">В работе</option>
+                                <option value="На проверке" selected="@(Model.StatusName == "На проверке")">На проверке</option>
+                                <option value="Завершено" selected="@(Model.StatusName == "Завершено")">Завершено</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-warning w-100">Изменить статус</button>
+                    </form>
+                    <small class="text-muted d-block mt-2">
+                        ⚠️ Из "Завершено" нельзя вернуться. Для "В работе" нужен исполнитель.
+                    </small>
+                </div>
+            </div>
+
+            <!-- Назначение исполнителя (для менеджеров) -->
+            @if (userRole == "Администратор" || userRole == "Менеджер")
+            {
+                <div class="card mb-4">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0">👤 Назначить исполнителя</h5>
+                    </div>
+                    <div class="card-body">
+                        <form method="post" asp-action="AssignDeveloper">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="taskId" value="@Model.Id" />
+                            <div class="mb-3">
+                                <select name="assigneeId" class="form-select">
+                                    <option value="">Не назначен</option>
+                                    @foreach (var dev in developers)
+                                    {
+                                        <option value="@dev.Id" selected="@(Model.AssigneeId == dev.Id)">@dev.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-info w-100">Назначить</button>
+                        </form>
+                    </div>
+                </div>
+            }
+
+            <!-- Действия (для менеджеров/админов) -->
+            @if (userRole == "Администратор" || userRole == "Менеджер")
+            {
+                <div class="card">
+                    <div class="card-header bg-danger text-white">
+                        <h5 class="mb-0">⚠️ Опасная зона</h5>
+                    </div>
+                    <div class="card-body">
+                        <form method="post" asp-action="Delete" asp-route-id="@Model.Id" onsubmit="return confirm('Вы уверены? Задача будет удалена.');">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-danger w-100">🗑️ Удалить задачу</button>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    .priority-low { background-color: #28a745; color: white; }
+    .priority-medium { background-color: #ffc107; color: black; }
+    .priority-high { background-color: #fd7e14; color: white; }
+    .priority-critical { background-color: #dc3545; color: white; }
+    
+    .comment-item:last-child {
+        border-bottom: none !important;
+    }
+</style>

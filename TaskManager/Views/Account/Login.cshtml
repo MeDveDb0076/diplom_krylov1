@@ -1,0 +1,64 @@
+@{
+    ViewData["Title"] = "Вход в систему";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-4">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white text-center">
+                    <h4 class="mb-0">🔐 Менеджер задач</h4>
+                    <small>Digital-агентство «СОЛТ ЭНД ПЕППЕР»</small>
+                </div>
+                <div class="card-body p-4">
+                    @if (TempData["ErrorMessage"] != null)
+                    {
+                        <div class="alert alert-danger" role="alert">
+                            @TempData["ErrorMessage"]
+                        </div>
+                    }
+
+                    <form method="post" asp-action="Login">
+                        @Html.AntiForgeryToken()
+                        
+                        <input type="hidden" name="returnUrl" value="@Context.Request.Query["returnUrl"]" />
+
+                        <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="email" name="email" 
+                                   placeholder="name@example.com" required autofocus />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Пароль</label>
+                            <input type="password" class="form-control" id="password" name="password" required />
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 mb-3">Войти</button>
+                    </form>
+
+                    <hr />
+                    
+                    <div class="text-muted small">
+                        <p><strong>Тестовые учётные данные:</strong></p>
+                        <ul class="mb-0">
+                            <li>Администратор: admin@saltpepper.ru / Admin@123</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    body {
+        background-color: #f8f9fa;
+    }
+    .card {
+        border: none;
+        border-radius: 1rem;
+    }
+</style>
